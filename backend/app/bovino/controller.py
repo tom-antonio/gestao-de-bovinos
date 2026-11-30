@@ -17,10 +17,12 @@ bovinos: list[dict] = []
 
 @router.get("/", response_model=list[BovinoPublico])
 def listar(nome: str | None = None,
-           status: bool | None = None, 
+           status: bool | None = None,
+           disponivel: bool | None = None,
            usuario: Usuario = Depends(get_current_user), 
            db: Session = Depends(get_db)):
-    return service.listar(db, usuario, nome, status)
+    filtro_status = status if status is not None else disponivel
+    return service.listar(db, usuario, nome, filtro_status)
 
 @router.post("/", response_model=BovinoPublico, status_code=201)
 def criar(dados: BovinoCriar,

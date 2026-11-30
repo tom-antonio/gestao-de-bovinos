@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/bovino.dart';
 import '../services/bovino_service.dart';
+import '../widgets/aviso.dart';
 import 'bovinos_screen.dart';
 
 enum Status { ativo, inativo }
@@ -74,14 +75,18 @@ class _FormularioScreenState extends State<FormularioScreen> {
         );
       }
     } on ErroDeBovinos catch (e) {
+      if (!mounted) return;
       setState(() {
         salvando = false;
         erro = '$e';
       });
+      // A frase da API fica no formulário; o aviso diz que não deu.
+      avisar(context, 'Não deu para salvar', erro: true);
       return;
     }
     if (!mounted) return;
     // Deu certo: o formulário fecha com true, e quem o abriu pede de novo.
+    avisar(context, 'Bovino salvo');
     Navigator.pop(context, true);
   }
 
