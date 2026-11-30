@@ -23,10 +23,10 @@ class BovinoService {
   final BovinoRepository repositorio;
   final SessaoService sessao;
 
-  Future<List<Bovino>> listar({String busca = ''}) async {
+  Future<List<Bovino>> listar({String busca = '', bool soAtivos = false}) async {
     try {
       // O guarda só abre a tela de bovinos com sessão: o token nunca é null aqui.
-      return await repositorio.listar(sessao.token!, busca: busca);
+      return await repositorio.listar(sessao.token!, busca: busca, soAtivos: soAtivos);
     } on RecusaDaApi catch (e) {
       throw ErroDeBovinos(e.mensagem);
     } on Exception {
@@ -39,7 +39,7 @@ class BovinoService {
     }
   }
 
-  // Um livro só, pelo id: as mesmas regras do listar.
+  // Um bovino só, pelo id: as mesmas regras do listar.
   Future<Bovino> buscar(int id) async {
     try {
       return await repositorio.buscar(sessao.token!, id);

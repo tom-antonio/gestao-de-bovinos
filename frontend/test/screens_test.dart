@@ -196,12 +196,23 @@ http.Client acervoDeMentira() {
     }
     if (id == null) {
       final nome = pedido.url.queryParameters['nome']?.toLowerCase();
+      final disponivel = pedido.url.queryParameters['disponivel'];
       final resultado = nome == null || nome.isEmpty
           ? acervo
-          : acervo
-              .where((bovino) => (bovino['nome'] as String).toLowerCase().contains(nome))
-              .toList();
-      return http.Response(jsonEncode(resultado), 200);
+          : acervo.where(
+              (bovino) =>
+                  (bovino['nome'] as String).toLowerCase().contains(nome),
+            );
+      final filtrado = resultado.where((bovino) {
+        if (disponivel == 'true' && bovino['status'] != true) {
+          return false;
+        }
+        if (disponivel == 'false' && bovino['status'] != false) {
+          return false;
+        }
+        return true;
+      });
+      return http.Response(jsonEncode(filtrado.toList()), 200);
     }
     for (final bovino in acervo) {
       if (bovino['id'] == id) {
@@ -770,6 +781,41 @@ void main() {
     expect(find.byType(ListTile), findsOneWidget);
     expect(find.text('Coruja'), findsOneWidget);
     expect(find.text('Brisa'), findsNothing);
+  });
+  // O filtro dos disponíveis e o x que limpa a busca.
+  testWidgets('o filtro Só os disponíveis pede à API o ?disponivel=true', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await tester.tap(find.text('Só os ativos'));
+    await tester.pumpAndSettle();
+    expect(ultimoEndereco!.queryParameters['disponivel'], 'true');
+    expect(find.text('Coruja'), findsOneWidget);
+    expect(find.text('Brisa'), findsNothing);
+  });
+  testWidgets('desligar o filtro volta a lista inteira', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await tester.tap(find.text('Só os ativos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Só os ativos'));
+    await tester.pumpAndSettle();
+    expect(ultimoEndereco!.hasQuery, isFalse);
+    expect(find.byType(ListTile), findsNWidgets(2));
+  });
+  testWidgets('a busca e o filtro vão juntos: ?nome=...&disponivel=true', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await buscar(tester, 'Brisa');
+    await tester.tap(find.text('Só os ativos'));
+    await tester.pumpAndSettle();
+    expect(ultimoEndereco!.queryParameters, {'nome': 'Brisa', 'disponivel': 'true'});
+    expect(find.text('Nenhum bovino com "Brisa" no nome.'), findsOneWidget);
+  });
+  testWidgets('o x apaga a busca e volta a lista inteira', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await buscar(tester, 'Coruja');
+    await tester.tap(find.byTooltip('Limpar a busca'));
+    await tester.pumpAndSettle();
+    expect(ultimoEndereco!.hasQuery, isFalse);
+    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(find.text('oruj'), findsNothing);
   });
   testWidgets('salvar mostra o aviso verde: Bovino salvo, já na lista', (tester) async {
     await abrirOsBovinos(tester, acervoDeMentira());

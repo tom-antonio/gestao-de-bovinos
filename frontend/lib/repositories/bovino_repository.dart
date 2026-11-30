@@ -15,11 +15,16 @@ class BovinoRepository {
   // GET /bovinos/, com o token no cabeçalho, como o quemSouEu: a API devolve só
   // os bovinos do dono do token. A resposta é uma LISTA em JSON, e cada item
   // vira um Bovino: é o [Bovino.from_json(item) for item in itens] do Python.
-  Future<List<Bovino>> listar(String token, {String busca = ''}) async {
+  Future<List<Bovino>> listar(String token, {String busca = '', bool soAtivos = false}) async {
     var endereco = Uri.parse('$enderecoDaApi/bovinos/');
-    if (busca.isNotEmpty) {
-      // O replace monta o ?nome=... e codifica o espaço e o acento.
-      endereco = endereco.replace(queryParameters: {'nome': busca});
+    // O if dentro do mapa: a chave só entra quando o filtro foi escolhido.
+    final filtros = {
+      if (busca.isNotEmpty) 'nome': busca,
+      if (soAtivos) 'disponivel': 'true',
+    };
+    if (filtros.isNotEmpty) {
+      // O replace monta o ?nome=...&disponivel=... e codifica o texto.
+      endereco = endereco.replace(queryParameters: filtros);
     }
     final resposta = await cliente.get(
       endereco,

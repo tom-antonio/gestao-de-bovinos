@@ -16,11 +16,16 @@ class BovinosScreen extends StatefulWidget {
 }
 
 class _BovinosScreenState extends State<BovinosScreen> {
-  // O pedido à API: nasce UMA vez, quando a tela nasce, e só é refeito no
-  // Tentar de novo. Criado dentro do build, sairia de novo a cada redesenho.
+  // O pedido à API: nasce UMA vez, quando a tela nasce, e só é refeito pelo
+  // pedirDeNovo. Criado dentro do build, sairia de novo a cada redesenho.
   late Future<List<Bovino>> bovinos;
   // O que a pessoa procurou: '' é a lista inteira.
   String busca = '';
+  // O filtro "Só os ativos": ligado, a API devolve só os que não estão
+  // emprestados.
+  bool soAtivos = false;
+  // O controller do campo de busca: é por ele que o x apaga o texto digitado.
+  final campoDaBusca = TextEditingController();
 
   @override
   void initState() {
@@ -28,19 +33,35 @@ class _BovinosScreenState extends State<BovinosScreen> {
     bovinos = context.read<BovinoService>().listar();
   }
 
+  @override
+  void dispose() {
+    campoDaBusca.dispose();
+    super.dispose();
+  }
+  // Pede a lista de novo, com a busca de agora: o Tentar de novo, a volta de
+  // uma tela que mudou o acervo (fechou com true) e a busca fazem o mesmo.
   void pedirDeNovo() {
     setState(() {
-      bovinos = context.read<BovinoService>().listar(busca: busca);
+      bovinos = context.read<BovinoService>().listar(busca: busca, soAtivos: soAtivos);
     });
   }
-
   // O Enter no campo de busca: guarda o texto e pede de novo. Quem filtra é a
   // API (o ?nome=), e não a tela.
   void buscar(String texto) {
     busca = texto.trim();
     pedirDeNovo();
   }
-
+  // O x no fim do campo: apaga o texto e volta a lista sem busca.
+  void limparABusca() {
+    campoDaBusca.clear();
+    buscar('');
+  }
+  // O toque no filtro: liga ou desliga, e pede de novo. A busca continua: os
+  // dois filtros vão juntos para a API.
+  void filtrar(bool ligado) {
+    soAtivos = ligado;
+    pedirDeNovo();
+  }
 
    // Os quatro estados da lista, como antes; vazia, a frase diz o que foi buscado.
   Widget listaDosBovinos() {
@@ -113,17 +134,36 @@ class _BovinosScreenState extends State<BovinosScreen> {
       drawer: const AppDrawer(),
       body: Column(
         children: [
-          // A busca: o Enter (onSubmitted) chama o buscar com o texto digitado.
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              decoration: const InputDecoration(
+              controller: campoDaBusca,
+              decoration: InputDecoration(
                 labelText: 'Buscar pelo nome',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                suffixIcon: campoDaBusca.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Limpar a busca',
+                        onPressed: limparABusca,
+                        icon: const Icon(Icons.clear),
+                      ),
               ),
               textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
               onSubmitted: buscar,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                label: const Text('Só os ativos'),
+                selected: soAtivos,
+                onSelected: filtrar,
+              ),
             ),
           ),
           // A lista ocupa o resto da tela, embaixo da busca.
