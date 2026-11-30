@@ -115,6 +115,10 @@ const doisBovinos = [
   },
 ];
 
+// O último endereço que o acervo de mentira recebeu: o teste da busca confere
+// o ?nome= que o app mandou.
+Uri? ultimoEndereco;
+
 // A API de bovinos de mentira: o GET /bovinos/ responde com este status e este
 // corpo. Como a de verdade, sem o token no cabeçalho ela responde 401. O
 // GET /bovinos/{id} procura o bovino nos dois da Ana; outro id, 404.
@@ -165,6 +169,7 @@ http.Client acervoDeMentira() {
   ];
   return MockClient((pedido) async {
     pedidos++;
+    ultimoEndereco = pedido.url;
     final id = int.tryParse(pedido.url.pathSegments.last); // null em /bovinos/
     if (pedido.method == 'POST' || pedido.method == 'PATCH') {
       final dados = jsonDecode(pedido.body);
@@ -190,7 +195,13 @@ http.Client acervoDeMentira() {
       }
     }
     if (id == null) {
-      return http.Response(jsonEncode(acervo), 200);
+      final nome = pedido.url.queryParameters['nome']?.toLowerCase();
+      final resultado = nome == null || nome.isEmpty
+          ? acervo
+          : acervo
+              .where((bovino) => (bovino['nome'] as String).toLowerCase().contains(nome))
+              .toList();
+      return http.Response(jsonEncode(resultado), 200);
     }
     for (final bovino in acervo) {
       if (bovino['id'] == id) {
@@ -278,6 +289,13 @@ Future<void> excluirRespondendo(WidgetTester tester, String resposta) async {
       matching: find.text(resposta),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+// Na lista aberta, digita no campo de busca e aperta o Enter.
+Future<void> buscar(WidgetTester tester, String texto) async {
+  await tester.enterText(find.byType(TextField).first, texto);
+  await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
 }
 
@@ -711,7 +729,7 @@ void main() {
     },
   );
   testWidgets(
-    'a API não deixa excluir o bovino emprestado (409): o detalhe mostra a frase',
+    'a API não deixa excluir o bovino inativo (409): o detalhe mostra a frase',
     (tester) async {
       await abrirOsBovinos(tester, acervoDeMentira());
       await tester.tap(find.text('Brisa'));
@@ -721,6 +739,67 @@ void main() {
       expect(find.byType(BovinoScreen), findsOneWidget);
     },
   );
+  // A busca e os avisos.
+  testWidgets('a busca pede à API só os bovinos com o texto no nome', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await buscar(tester, 'oruj');
+    expect(ultimoEndereco!.queryParameters['nome'], 'oruj');
+    expect(find.text('Coruja'), findsOneWidget);
+    expect(find.text('Brisa'), findsNothing);
+    expect(find.byType(ListTile), findsOneWidget);
+  });
+  testWidgets('a busca sem resultado diz o que foi procurado', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await buscar(tester, 'xyz');
+    expect(find.text('Nenhum bovino com "xyz" no nome.'), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
+  });
+  testWidgets('a busca vazia volta a lista inteira, sem o ?nome=', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await buscar(tester, 'oruj');
+    await buscar(tester, '');
+    expect(ultimoEndereco!.hasQuery, isFalse);
+    expect(find.byType(ListTile), findsNWidgets(2));
+  });
+  testWidgets('depois de salvar, a lista pede de novo com a mesma busca', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await buscar(tester, 'oruj');
+    await preencherOFormulario(tester, 'Estrela', 'Jersey');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.text('Coruja'), findsOneWidget);
+    expect(find.text('Brisa'), findsNothing);
+  });
+  testWidgets('salvar mostra o aviso verde: Bovino salvo, já na lista', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await preencherOFormulario(tester, 'Estrela', 'Roxinha');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FormularioScreen), findsNothing);
+    expect(find.widgetWithText(SnackBar, 'Bovino salvo'), findsOneWidget);
+  });
+  testWidgets('a recusa da API mostra o aviso vermelho, e a frase fica no formulário', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await preencherOFormulario(tester, 'Coruja', 'Roxinha');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SnackBar, 'Não deu para salvar'), findsOneWidget);
+    expect(find.text('Ja existe um bovino chamado Coruja'), findsOneWidget);
+    expect(find.byType(FormularioScreen), findsOneWidget);
+  });
+  testWidgets('excluir mostra o aviso: Bovino excluído; o inativo, Não deu para excluir', (tester) async {
+    await abrirOsBovinos(tester, acervoDeMentira());
+    await tester.tap(find.text('Coruja'));
+    await tester.pumpAndSettle();
+    await excluirRespondendo(tester, 'Excluir');
+    expect(find.widgetWithText(SnackBar, 'Bovino excluído'), findsOneWidget);
+    await tester.tap(find.text('Brisa'));
+    await tester.pumpAndSettle();
+    await excluirRespondendo(tester, 'Excluir');
+    expect(find.widgetWithText(SnackBar, 'Não deu para excluir'), findsOneWidget);
+    expect(find.text('Bovino 2 esta inativo'), findsOneWidget);
+  });
   testWidgets(
     'depois de um F5 no formulário (a primeira tela da pilha), ele mostra a lista',
     (tester) async {

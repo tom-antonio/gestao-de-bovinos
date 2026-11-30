@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/bovino.dart';
 import '../routes.dart';
 import '../services/bovino_service.dart';
+import '../widgets/aviso.dart';
 import 'bovinos_screen.dart';
 
 // O detalhe de um bovino. Chega só o id, e a tela pede o bovino à API: o dado é
@@ -74,12 +75,15 @@ class _BovinoScreenState extends State<BovinoScreen> {
     try {
       await context.read<BovinoService>().excluir(bovino.id);
     } on ErroDeBovinos catch (e) {
+      if (!mounted) return;
       setState(() {
         erro = '$e';
       });
+      avisar(context, 'Não deu para excluir', erro: true);
       return;
     }
     if (!mounted) return;
+    avisar(context, 'Bovino excluído');
     Navigator.pop(context, true);
   }
 
