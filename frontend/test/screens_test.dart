@@ -894,11 +894,12 @@ void main() {
     () async {
       final sessao = sessaoDeMentira();
 
-      await sessao.cadastrar('Bia', 'bia@biblioteca.com', 'segredo456');
+      await sessao.cadastrar('Bia', 'bia@bovino.com', 'segredo456');
 
       expect(sessao.logado, isTrue);
       expect(sessao.usuario?.nome, 'Bia');
-      expect(sessao.token, 'token-de-bia@biblioteca.com');
+      expect(sessao.usuario?.email, 'bia@bovino.com');
+      expect(sessao.token, 'token-de-bia@bovino.com');
     },
   );
 
@@ -910,7 +911,7 @@ void main() {
       recusadoCom('Já existe uma conta com este e-mail'),
     );
     await expectLater(
-      sessao.cadastrar('Bia', 'bia@biblioteca.com', '123'),
+      sessao.cadastrar('Bia', 'bia@bovino.com', '123'),
       recusadoCom('senha: String should have at least 6 characters'),
     );
     expect(sessao.logado, isFalse);
