@@ -59,3 +59,16 @@ A validação acontece nas duas pontas: o `validator` de cada campo antes de env
 - [x] Validação nas duas pontas: o validator no app, e o 422/409 da API com a frase
 - [x] Busca/filtro: o campo de busca da lista, pelo ?titulo= da API
 - [x] Feedback visual: a faixa verde ou vermelha de toda ação
+
+
+## Testes
+
+Não precisa da API no ar nem do navegador.
+
+Na pasta backend/:
+
+    poetry run pytest
+
+Na pasta frontend/:
+
+    flutter test
