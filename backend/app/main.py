@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,8 +11,14 @@ from .usuarios.erros import CredenciaisInvalidas, ErroDeUsuario
 
 # A instancia da aplicacao. O titulo aparece na pagina /docs.
 app = FastAPI(title="API do Meu Projeto", version="0.1.0")
+origens_permitidas = [
+    origem.strip()
+    for origem in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origem.strip()
+]
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=origens_permitidas,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["*"],
     allow_headers=["*"],
