@@ -45,26 +45,30 @@ A sessão (`SessaoService`) fica no topo do app, num `ChangeNotifierProvider`, e
 
 ## Deploy em VPS com Docker Compose
 
+O `Caddyfile` publica `snsdf.com` com HTTPS automático e encaminha `/api/*`
+para a API. No painel DNS da Hostinger, aponte o registro A de `snsdf.com` para
+o IPv4 público da VPS. Se houver um registro AAAA, ele também deve apontar para
+o IPv6 da VPS ou ser removido. Libere as portas TCP 80 e 443 no firewall da
+Hostinger e da VPS.
+
 Na raiz do repositório, copie `.env.example` para `.env` e defina uma senha
 hexadecimal aleatória para `POSTGRES_PASSWORD` (gere uma com
 `openssl rand -hex 32`). Não versione o `.env`.
 
 ```bash
+cp .env.example .env
+# Edite .env e preencha POSTGRES_PASSWORD
 docker compose config
 docker compose up -d --build
 docker compose logs -f
 ```
 
-O Compose sobe três serviços: frontend Flutter Web servido por Nginx, API
-FastAPI e PostgreSQL. Os dados do banco ficam em um volume, e a API aplica as
-migrações antes de iniciar. O navegador usa `API_URL`; na VPS, altere-o para
-a URL pública da API e defina `CORS_ALLOWED_ORIGINS` com a origem pública do
-frontend. Por exemplo, `https://api.seudominio.com` e
-`https://app.seudominio.com`, respectivamente.
-
-As portas do frontend (`8080`) e da API (`8000`) ficam, por padrão, disponíveis
-somente em `127.0.0.1`. Configure o Nginx ou outro proxy reverso do VPS para
-servi-las com HTTPS. O banco não publica uma porta no host.
+O Compose sobe PostgreSQL, API FastAPI, frontend Flutter servido por Nginx e
+Caddy como proxy reverso com HTTPS. Só o Caddy publica portas no host; API e
+banco ficam acessíveis apenas na rede interna do Docker. O navegador usa
+`/api` no mesmo domínio, sem precisar de configuração CORS. Os dados do banco
+e os certificados TLS ficam em volumes; a API aplica as migrações antes de
+iniciar.
 
 Para encerrar sem apagar os dados, use `docker compose down` (não acrescente
 `-v`).
